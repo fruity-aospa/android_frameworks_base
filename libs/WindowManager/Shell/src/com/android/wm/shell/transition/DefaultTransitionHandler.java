@@ -652,12 +652,17 @@ public class DefaultTransitionHandler implements Transitions.TransitionHandler {
                     leash.release();
                 }
 
-                WindowAnimation winAnim = buildWindowAnimation(a, change, change.getLeash(),
-                        onAnimFinish,
-                        mTransactionPool, mMainExecutor, animRelOffset, cornerRadius, clipRect,
-                        isTask || isActivity
-                                ? mRoundedContentBounds.forDisplay(change.getEndDisplayId())
-                                : null);
+                final DefaultSurfaceAnimator.DefaultAnimationAdapter adapter =
+                        new DefaultSurfaceAnimator.DefaultAnimationAdapter(a, change.getLeash(),
+                                animRelOffset, clipRect, cornerRadius,
+                                isTask || isActivity
+                                        ? mRoundedContentBounds.forDisplay(change.getEndDisplayId())
+                                        : null);
+                WindowAnimation winAnim = buildWindowAnimation(a, change, adapter, onAnimFinish,
+                        mTransactionPool, mMainExecutor, cornerRadius);
+                // Show the first animation frame together with the window.
+                adapter.mTransaction = startTransaction;
+                adapter.applyTransformation(winAnim.getAnimator(), 0);
                 animations.add(winAnim);
 
                 final TransitionInfo.AnimationOptions options = change.getAnimationOptions();

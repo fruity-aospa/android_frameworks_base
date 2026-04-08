@@ -190,7 +190,7 @@ public class DefaultSurfaceAnimator implements Runnable {
         abstract void applyTransformation(@NonNull ValueAnimator animator, long currentPlayTime);
     }
 
-    private static class DefaultAnimationAdapter extends AnimationAdapter {
+    static class DefaultAnimationAdapter extends AnimationAdapter {
         final float[] mMatrix = new float[9];
         @NonNull final Animation mAnim;
         @Nullable final Point mPosition;
