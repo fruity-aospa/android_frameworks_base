@@ -2606,6 +2606,10 @@ public class RootWindowContainer extends WindowContainer<DisplayContent>
 
                     QtiBackgroundManager.getInstance().freezeProcessLevel(
                             r.packageName, QtiBackgroundManager.WARM_LAUNCH_FREEZE);
+                    // A stopped task can outlive its process and still need a cold launch boost.
+                    if (!mTmpFindTaskResult.mIdealRecord.attachedToProcess()) {
+                        acquireAppLaunchPerfLock(r);
+                    }
                 }
                 return mTmpFindTaskResult.mIdealRecord;
             } else if (mTmpFindTaskResult.mCandidateRecord != null) {
@@ -2617,11 +2621,18 @@ public class RootWindowContainer extends WindowContainer<DisplayContent>
         if ((mTmpFindTaskResult.mIdealRecord == null) ||
             (mTmpFindTaskResult.mIdealRecord.getState() == DESTROYED)) {
 // QTI_BEGIN: 2023-06-28: Core: Perf:Fix the issue that activity boost duration abnormal.
-            if (r != null && r.isMainIntent(r.intent)) {
-                acquireAppLaunchPerfLock(r);
+            if (r != null) {
+                final WindowProcessController wpcCheck =
+                        (r.info != null && r.info.applicationInfo != null)
+                        ? mService.getProcessController(r.processName, r.info.applicationInfo.uid)
+                        : null;
+                final boolean isProcessRunning = wpcCheck != null && wpcCheck.hasThread();
+                if (r.isMainIntent(r.intent) || !isProcessRunning) {
+                    acquireAppLaunchPerfLock(r);
 // QTI_END: 2023-06-28: Core: Perf:Fix the issue that activity boost duration abnormal.
-                QtiBackgroundManager.getInstance().freezeProcessLevel(
-                        r.packageName, QtiBackgroundManager.FIRST_LAUNCH_FREEZE);
+                    QtiBackgroundManager.getInstance().freezeProcessLevel(
+                            r.packageName, QtiBackgroundManager.FIRST_LAUNCH_FREEZE);
+                }
 // QTI_BEGIN: 2023-06-28: Core: Perf:Fix the issue that activity boost duration abnormal.
             } else if (r == null) {
                 Slog.w(TAG, "Should not happen! Didn't apply launch boost");
