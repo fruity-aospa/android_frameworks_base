@@ -518,10 +518,58 @@ public class SoundTriggerService extends SystemService {
         private final IBinder mClient;
         private final Identity mOriginatorIdentity;
         private final TreeMap<UUID, SoundModel> mLoadedModels = new TreeMap<>();
+        private boolean mDetached;
         private final Object mCallbacksLock = new Object();
         private final TreeMap<UUID, IRecognitionStatusCallback> mCallbacks = new TreeMap<>();
         private final EventLogger mEventLogger;
         private final MyAppOpsListener mAppOpsListener;
+
+        /**
+         * Recreates the engine for a model that stopped reporting. The client is left untouched,
+         * so a recovered model keeps delivering to whoever was already listening.
+         */
+        private void rearmAmbientMusic(UUID modelUuid) {
+            synchronized (mLock) {
+                if (mDetached) {
+                    return;
+                }
+                SoundModel soundModel = mLoadedModels.get(modelUuid);
+                if (!(soundModel instanceof GenericSoundModel)) {
+                    return;
+                }
+                IRecognitionStatusCallback callback;
+                synchronized (mCallbacksLock) {
+                    callback = mCallbacks.get(modelUuid);
+                }
+                if (callback == null) {
+                    return;
+                }
+                Slog.w(TAG, "Ambient music model " + modelUuid + " went quiet, re-arming");
+                mSoundTriggerHelper.stopGenericRecognition(modelUuid, callback);
+                mSoundTriggerHelper.unloadGenericSoundModel(modelUuid);
+                mSoundTriggerHelper.startGenericRecognition(modelUuid,
+                        (GenericSoundModel) soundModel, callback,
+                        AmbientMusicShim.translateConfig(null), false);
+            }
+        }
+
+        private int deliverAmbientMusic(UUID modelUuid, boolean forced) {
+            IRecognitionStatusCallback callback;
+            synchronized (mCallbacksLock) {
+                callback = mCallbacks.get(modelUuid);
+            }
+            if (callback == null) {
+                return STATUS_ERROR;
+            }
+            try {
+                callback.onGenericSoundTriggerDetected(forced
+                        ? AmbientMusicShim.forcedEvent(modelUuid)
+                        : AmbientMusicShim.squelchEndEvent(modelUuid));
+            } catch (RemoteException e) {
+                return STATUS_DEAD_OBJECT;
+            }
+            return STATUS_OK;
+        }
 
         SoundTriggerSessionStub(@NonNull IBinder client,
                 SoundTriggerHelper soundTriggerHelper, EventLogger eventLogger) {
@@ -616,6 +664,7 @@ public class SoundTriggerService extends SystemService {
                 enforceCallingPermission(Manifest.permission.MANAGE_SOUND_TRIGGER);
                 // Unload the model if it is loaded.
                 mSoundTriggerHelper.unloadGenericSoundModel(soundModelId.getUuid());
+                AmbientMusicShim.forget(soundModelId.getUuid());
 
                 // Stop tracking recognition if it is started.
                 mSoundModelStatTracker.onStop(soundModelId.getUuid());
@@ -633,6 +682,12 @@ public class SoundTriggerService extends SystemService {
                     mEventLogger.enqueue(new SessionEvent(Type.LOAD_MODEL,
                                 getUuid(soundModel), "Invalid sound model").printLog(ALOGW, TAG));
                     return STATUS_ERROR;
+                }
+
+                if (AmbientMusicShim.matches(soundModel)) {
+                    soundModel = AmbientMusicShim.translateModel(soundModel);
+                } else {
+                    AmbientMusicShim.forget(soundModel.getUuid());
                 }
 
                 synchronized (mLock) {
@@ -703,6 +758,10 @@ public class SoundTriggerService extends SystemService {
                 enforceCallingPermission(Manifest.permission.MANAGE_SOUND_TRIGGER);
                 enforceDetectionPermissions(detectionService);
 
+                if (AmbientMusicShim.isTranslated(soundModelId.getUuid())) {
+                    config = AmbientMusicShim.translateConfig(config);
+                }
+
                 IRecognitionStatusCallback callback =
                         new RemoteSoundTriggerDetectionService(soundModelId.getUuid(), params,
                                 detectionService, userHandle, config);
@@ -720,6 +779,15 @@ public class SoundTriggerService extends SystemService {
                     IRecognitionStatusCallback existingCallback = null;
                     synchronized (mCallbacksLock) {
                         existingCallback = mCallbacks.get(soundModelId.getUuid());
+                    }
+                    if (existingCallback != null
+                            && AmbientMusicShim.isFired(soundModelId.getUuid())) {
+                        mSoundTriggerHelper.stopGenericRecognition(soundModelId.getUuid(),
+                                existingCallback);
+                        synchronized (mCallbacksLock) {
+                            mCallbacks.remove(soundModelId.getUuid());
+                        }
+                        existingCallback = null;
                     }
                     if (existingCallback != null) {
                         mEventLogger.enqueue(new SessionEvent(
@@ -751,6 +819,10 @@ public class SoundTriggerService extends SystemService {
                     }
                     synchronized (mCallbacksLock) {
                         mCallbacks.put(soundModelId.getUuid(), callback);
+                    }
+                    if (AmbientMusicShim.isTranslated(soundModelId.getUuid())) {
+                        AmbientMusicShim.onStart(soundModelId.getUuid(), this::rearmAmbientMusic,
+                                modelUuid -> deliverAmbientMusic(modelUuid, false));
                     }
 
                     mSoundModelStatTracker.onStart(soundModelId.getUuid());
@@ -849,6 +921,7 @@ public class SoundTriggerService extends SystemService {
                             break;
                         case SoundModel.TYPE_GENERIC_SOUND:
                             ret = mSoundTriggerHelper.unloadGenericSoundModel(soundModel.getUuid());
+                            AmbientMusicShim.forget(soundModel.getUuid());
                             break;
                         default:
                             mEventLogger.enqueue(new SessionEvent(
@@ -882,6 +955,10 @@ public class SoundTriggerService extends SystemService {
                         return false;
                     }
                 }
+                // A fired ambient music model is spent, as the one-shot DSP model would be.
+                if (AmbientMusicShim.isFired(parcelUuid.getUuid())) {
+                    return false;
+                }
                 return mSoundTriggerHelper.isRecognitionRequested(parcelUuid.getUuid());
             }
         }
@@ -905,7 +982,15 @@ public class SoundTriggerService extends SystemService {
                     }
                     switch (soundModel.getType()) {
                         case SoundModel.TYPE_GENERIC_SOUND:
-                            ret = mSoundTriggerHelper.getGenericModelState(soundModel.getUuid());
+                            if (AmbientMusicShim.isTranslated(soundModel.getUuid())) {
+                                // A dead model is the client's cue to reload it for us.
+                                ret = AmbientMusicShim.isStale(soundModel.getUuid())
+                                        ? STATUS_DEAD_OBJECT : deliverAmbientMusic(
+                                                soundModel.getUuid(), true);
+                            } else {
+                                ret = mSoundTriggerHelper.getGenericModelState(
+                                        soundModel.getUuid());
+                            }
                             break;
                         default:
                             // SoundModel.TYPE_KEYPHRASE is not supported to increase privacy.
@@ -1001,6 +1086,9 @@ public class SoundTriggerService extends SystemService {
                 mAppOpsManager.stopWatchingMode(mAppOpsListener);
             }
             mDeviceStateHandler.unregisterListener(mListener);
+            synchronized (mLock) {
+                mDetached = true;
+            }
             mSoundTriggerHelper.detach();
             detachSessionLogger(mEventLogger);
         }
@@ -1443,6 +1531,17 @@ public class SoundTriggerService extends SystemService {
 
             @Override
             public void onGenericSoundTriggerDetected(SoundTrigger.GenericRecognitionEvent event) {
+                final SoundTrigger.GenericRecognitionEvent clientEvent;
+                if (AmbientMusicShim.isTranslated(mPuuid.getUuid())
+                        && !AmbientMusicShim.isSynthetic(event)) {
+                    AmbientMusicShim.noteEvent(mPuuid.getUuid());
+                    if (!AmbientMusicShim.shouldNotify(mPuuid.getUuid(), event)) {
+                        return;
+                    }
+                    clientEvent = AmbientMusicShim.translateEvent(event);
+                } else {
+                    clientEvent = event;
+                }
                 runOrAddOperation(new Operation(
                         // always execute:
                         () -> {
@@ -1455,16 +1554,18 @@ public class SoundTriggerService extends SystemService {
                             }
                         },
                         // execute if not throttled:
-                        (opId, service) -> service.onGenericRecognitionEvent(mPuuid, opId, event),
+                        (opId, service) -> service.onGenericRecognitionEvent(mPuuid, opId,
+                                clientEvent),
                         // execute if throttled:
                         () -> {
-                            if (event.isCaptureAvailable()) {
+                            if (clientEvent.isCaptureAvailable()) {
                                 try {
-                                    AudioRecord capturedData = createAudioRecordForEvent(event);
+                                    AudioRecord capturedData =
+                                            createAudioRecordForEvent(clientEvent);
                                     capturedData.startRecording();
                                     capturedData.release();
                                 } catch (IllegalArgumentException | UnsupportedOperationException e) {
-                                    Slog.w(TAG, mPuuid + ": createAudioRecordForEvent(" + event
+                                    Slog.w(TAG, mPuuid + ": createAudioRecordForEvent(" + clientEvent
                                             + "), failed to create AudioRecord");
                                 }
                             }
