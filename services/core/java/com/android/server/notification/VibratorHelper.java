@@ -87,6 +87,38 @@ public final class VibratorHelper {
         }
     }
 
+    // Character presets use the HAL's calibrated primitives; intensity is scaled by usage.
+    private static VibrationEffect createCharacterPattern(Vibrator vibrator, int pattern,
+            int initialDelayMs) {
+        if (pattern < 0 || pattern > 3) {
+            return null;
+        }
+        final int primitive = pattern == 0
+                ? VibrationEffect.Composition.PRIMITIVE_LOW_TICK
+                : VibrationEffect.Composition.PRIMITIVE_CLICK;
+        if (!vibrator.areAllPrimitivesSupported(primitive)) {
+            return null;
+        }
+        final VibrationEffect.Composition composition = VibrationEffect.startComposition()
+                .addPrimitive(primitive, pattern == 3 ? 0.7f : 1.0f, initialDelayMs);
+        if (pattern == 2 || pattern == 3) {
+            // Existing HAL double pulse starts 70 ms apart. Accent uses a 100 ms pause.
+            final int delayMs = pattern == 3 ? 100
+                    : Math.max(0, 70 - vibrator.getPrimitiveDurations(primitive)[0]);
+            composition.addPrimitive(primitive, 1.0f, delayMs);
+        }
+        return composition.compose();
+    }
+
+    @Nullable
+    private VibrationEffect getCharacterVibration(boolean insistent) {
+        final int pattern = Settings.System.getIntForUser(mContext.getContentResolver(),
+                Settings.System.NOTIFICATION_VIBRATION_PATTERN, 0, UserHandle.USER_CURRENT) - 4;
+        final VibrationEffect effect = createCharacterPattern(mVibrator, pattern, 0);
+        return effect == null || !insistent ? effect : VibrationEffect.createRepeatingEffect(
+                effect, createCharacterPattern(mVibrator, pattern, 1000));
+    }
+
     /**
      * Safely create a {@link VibrationEffect} from given vibration {@code pattern}.
      *
@@ -140,7 +172,9 @@ public final class VibratorHelper {
      * @param insistent {@code true} if the vibration should loop until it is cancelled.
      */
     public VibrationEffect createFallbackVibration(boolean insistent) {
-        return createWaveformVibration(mFallbackPattern, insistent);
+        final VibrationEffect characterVibration = getCharacterVibration(insistent);
+        return characterVibration != null ? characterVibration
+                : createWaveformVibration(mFallbackPattern, insistent);
     }
 
     /**
@@ -149,6 +183,10 @@ public final class VibratorHelper {
      * @param insistent {@code true} if the vibration should loop until it is cancelled.
      */
     public VibrationEffect createDefaultVibration(boolean insistent) {
+        final VibrationEffect characterVibration = getCharacterVibration(insistent);
+        if (characterVibration != null) {
+            return characterVibration;
+        }
         if (com.android.server.notification.Flags.notificationVibrationInSoundUri()) {
             final Uri defaultRingtoneUri = RingtoneManager.getActualDefaultRingtoneUri(mContext,
                     RingtoneManager.TYPE_NOTIFICATION);

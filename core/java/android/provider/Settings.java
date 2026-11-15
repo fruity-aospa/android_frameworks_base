@@ -7007,6 +7007,10 @@ public final class Settings {
          * 2: mm-mm-mm
          * 3: da-da-dzzz
          * 4: da-dzzz-da
+         * 5: tick
+         * 6: click
+         * 7: double pulse
+         * 8: accent double pulse
          * @hide
          */
         @Readable
@@ -7018,6 +7022,10 @@ public final class Settings {
          * 1: dzzz
          * 2: da-mm
          * 3: da-da
+         * 4: tick
+         * 5: click
+         * 6: double pulse
+         * 7: accent double pulse
          * @hide
          */
         @Readable
