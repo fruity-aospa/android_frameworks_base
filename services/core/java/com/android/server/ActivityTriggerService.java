@@ -63,19 +63,13 @@ public class ActivityTriggerService extends SystemService {
     }
 
     public class EventHandlerThread extends HandlerThread {
-        private Handler handler;
         public EventHandlerThread(String name) {
             super(name); //no priority specified
         }
 
-        @Override
-        protected void onLooperPrepared() {
-            //attach a handler to the thread
-            handler = new Handler();
-        }
         //get the handler that queues and runs Runnables
         public Handler getHandler() {
-            return handler;
+            return getThreadHandler();
         }
     }
 
