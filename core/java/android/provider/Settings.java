@@ -14110,6 +14110,13 @@ public final class Settings {
         @Readable
         public static final String WINDOW_IGNORE_SECURE = "window_ignore_secure";
 
+        /**
+         * Control whether Google Photos spoofs Pixel XL for unlimited storage backup.
+         * @hide
+         */
+        @Readable
+        public static final String SPOOF_PHOTOS = "spoof_photos";
+
 
         /**
          * For this device state, no specific auto-rotation lock setting should be applied.
