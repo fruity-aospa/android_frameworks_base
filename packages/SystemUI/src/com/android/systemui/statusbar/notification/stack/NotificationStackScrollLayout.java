@@ -571,6 +571,7 @@ public class NotificationStackScrollLayout
     private int mRoundedRectClippingRight;
     private int mRoundedRectClippingYTranslation;
     private final float[] mRoundedClipCornerRadii = new float[8];
+    private final float[] mNegativeClipRadii = new float[8];
 
     /**
      * Whether stackY should be animated in case the view is getting shorter than the scroll
@@ -6695,13 +6696,21 @@ public class NotificationStackScrollLayout
             ShadeScrimBounds bounds = shape.getBounds();
             float topRadius = shape.getTopRadius();
             float bottomRadius = shape.getBottomRadius();
+            mNegativeClipRadii[0] = topRadius;
+            mNegativeClipRadii[1] = topRadius;
+            mNegativeClipRadii[2] = topRadius;
+            mNegativeClipRadii[3] = topRadius;
+            mNegativeClipRadii[4] = bottomRadius;
+            mNegativeClipRadii[5] = bottomRadius;
+            mNegativeClipRadii[6] = bottomRadius;
+            mNegativeClipRadii[7] = bottomRadius;
             mNegativeRoundedClipPath.addRoundRect(
                     bounds.getLeft(), bounds.getTop(), bounds.getRight(), bounds.getBottom(),
-                    new float[]{topRadius, topRadius, topRadius, topRadius,
-                            bottomRadius, bottomRadius, bottomRadius, bottomRadius},
-                    Path.Direction.CW);
+                    mNegativeClipRadii, Path.Direction.CW);
         }
-        invalidate();
+        if (getVisibility() == VISIBLE && getAlpha() > 0f) {
+            invalidate();
+        }
     }
 
     @Override

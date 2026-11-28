@@ -50,13 +50,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onLayoutRectChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -195,8 +196,19 @@ constructor(
         Box(
             modifier =
                 modifier
-                    .graphicsLayer { alpha = contentAlphaFromBrightnessMirror }
-                    .blur(with(LocalDensity.current) { animatedBlurRadiusPx.toDp() })
+                    .graphicsLayer {
+                        alpha = contentAlphaFromBrightnessMirror
+                        renderEffect =
+                            if (animatedBlurRadiusPx > 0f) {
+                                BlurEffect(
+                                    animatedBlurRadiusPx,
+                                    animatedBlurRadiusPx,
+                                    TileMode.Clamp,
+                                )
+                            } else {
+                                null
+                            }
+                    }
                     .thenIf(showBrightnessMirror) { Modifier.gesturesDisabled() }
         ) {
             OverlayShade(
@@ -654,7 +666,8 @@ object QuickSettingsShade {
     fun Modifier.systemGestureExclusionInShade(enabled: () -> Boolean): Modifier {
         val density = LocalDensity.current
         val padding = Dimensions.HorizontalPadding
-        return thenIf(enabled()) {
+        val isEnabled by remember(enabled) { derivedStateOf(enabled) }
+        return thenIf(isEnabled) {
             Modifier.systemGestureExclusion { layoutCoordinates ->
                 val sidePadding = with(density) { padding.toPx() }
                 Rect(

@@ -17,6 +17,8 @@
 package com.android.compose.gesture.effect
 
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.OverscrollFactory
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -42,7 +44,11 @@ import kotlinx.coroutines.CoroutineScope
 @Composable
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 fun rememberOffsetOverscrollEffect(
-    animationSpec: AnimationSpec<Float> = MaterialTheme.motionScheme.slowSpatialSpec(),
+    animationSpec: AnimationSpec<Float> =
+        spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
     maxDistance: Dp = DefaultMaxDistance,
 ): OffsetOverscrollEffect {
     val animationScope = rememberCoroutineScope()
@@ -54,7 +60,11 @@ fun rememberOffsetOverscrollEffect(
 @Composable
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 fun rememberOffsetOverscrollEffectFactory(
-    animationSpec: AnimationSpec<Float> = MaterialTheme.motionScheme.slowSpatialSpec()
+    animationSpec: AnimationSpec<Float> =
+        spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        )
 ): OverscrollFactory {
     val animationScope = rememberCoroutineScope()
     return remember(animationScope, animationSpec) {
@@ -102,7 +112,7 @@ class OffsetOverscrollEffect(
         }
 
     companion object {
-        val DefaultMaxDistance = 400.dp
+        val DefaultMaxDistance = 150.dp
         val ShortMaxDistance = 50.dp
 
         fun computeOffset(

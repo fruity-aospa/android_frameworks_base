@@ -111,7 +111,9 @@ constructor(
         if (windowRootViewBlurInteractor.isBlurCurrentlySupported.value) {
             val isTransitioningToShadeOrQuickSettings =
                 transitionState.isTransitioning(to = Scenes.Shade) ||
-                    transitionState.isTransitioning(to = Scenes.QuickSettings)
+                    transitionState.isTransitioning(to = Scenes.QuickSettings) ||
+                    transitionState.isTransitioning(to = Overlays.NotificationsShade) ||
+                    transitionState.isTransitioning(to = Overlays.QuickSettingsShade)
             if (
                 !deviceEntryInteractor.isDeviceEntered.value ||
                     isTransitioningToShadeOrQuickSettings
