@@ -366,7 +366,8 @@ public class ExternalStorageProvider extends FileSystemProvider {
 
         try {
             final RootInfo root = getRootFromDocId(documentId);
-            final String canonicalPath = getPathFromDocId(documentId);
+            final String canonicalPath =
+                    normalizeAndFilterDefaultIgnorableCodepoints(getPathFromDocId(documentId));
             return isRestrictedPath(root.rootId, canonicalPath);
         } catch (Exception e) {
             return true;
