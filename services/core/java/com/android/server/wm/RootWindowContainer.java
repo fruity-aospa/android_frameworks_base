@@ -2541,7 +2541,7 @@ public class RootWindowContainer extends WindowContainer<DisplayContent>
                                r.packageName, -1, BoostFramework.Launch.BOOST_V3);
                    }
                }
-            }else {
+            } else {
                if (mPerfBoost.getPerfHalVersion() >= BoostFramework.PERF_HAL_V23) {
                   mPerfBoost.perfHintAcqRel(-1, BoostFramework.VENDOR_HINT_FIRST_LAUNCH_BOOST,
                     r.packageName, wpcPid, BoostFramework.Launch.BOOST_V1, 2, pkgType, wpcPid);
