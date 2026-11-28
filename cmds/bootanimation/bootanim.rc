@@ -5,4 +5,4 @@ service bootanim /system/bin/bootanimation
     disabled
     oneshot
     ioprio rt 0
-    task_profiles MaxPerformance
+    task_profiles CPUSET_SP_TOP_APP

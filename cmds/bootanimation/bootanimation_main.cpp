@@ -35,7 +35,7 @@ using namespace android;
 
 int main()
 {
-    setpriority(PRIO_PROCESS, 0, ANDROID_PRIORITY_DISPLAY);
+    setpriority(PRIO_PROCESS, 0, ANDROID_PRIORITY_URGENT_DISPLAY);
 
     bool noBootAnimation = bootAnimationDisabled();
     ALOGI_IF(noBootAnimation,  "boot animation disabled");
@@ -49,7 +49,7 @@ int main()
 
         waitForSurfaceFlinger();
 
-        boot->run("BootAnimation", PRIORITY_DISPLAY);
+        boot->run("BootAnimation", PRIORITY_URGENT_DISPLAY);
 
         ALOGV("Boot animation set up. Joining pool.");
 

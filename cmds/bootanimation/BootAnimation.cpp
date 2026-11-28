@@ -20,7 +20,12 @@
 #define ATRACE_TAG ATRACE_TAG_GRAPHICS
 
 #include <filesystem>
+#include <future>
+#include <memory>
+#include <string.h>
 #include <vector>
+
+#include <android/native_window.h>
 
 #include <stdint.h>
 #include <inttypes.h>
@@ -227,9 +232,7 @@ static void* decodeImage(const void* encodedData, size_t dataLength, AndroidBitm
     const size_t size = outInfo->stride * outInfo->height;
     void* pixels = malloc(size);
     int result = AImageDecoder_decodeImage(decoder, pixels, outInfo->stride, size);
-    // TODO(b/180130969) Fix ~ImageDecoder() so that AImageDecoder_delete stops
-    // causing a segfault, then add back this call to AImageDecoder_delete().
-    //AImageDecoder_delete(decoder);
+    AImageDecoder_delete(decoder);
 
     if (result != ANDROID_IMAGE_DECODER_SUCCESS) {
         free(pixels);
@@ -237,6 +240,74 @@ static void* decodeImage(const void* encodedData, size_t dataLength, AndroidBitm
     }
     return pixels;
 }
+
+namespace {
+
+struct DecodedFrameBitmap {
+    AndroidBitmapInfo info{};
+    void* pixels = nullptr;
+};
+
+DecodedFrameBitmap decodeFrameMap(FileMap* map, bool premultiplyAlpha, bool decodeOpaque565) {
+    DecodedFrameBitmap decoded;
+    if (map == nullptr) {
+        return decoded;
+    }
+    decoded.pixels = decodeImage(map->getDataPtr(), map->getDataLength(), &decoded.info,
+                                 premultiplyAlpha, decodeOpaque565);
+    // FileMap memory is never released until application exit; release now after decode.
+    delete map;
+    return decoded;
+}
+
+void uploadDecodedTexture(const DecodedFrameBitmap& decoded, bool useNpotTextures,
+                          int* width = nullptr, int* height = nullptr) {
+    const int w = decoded.info.width;
+    const int h = decoded.info.height;
+
+    int tw = 1 << (31 - __builtin_clz(w));
+    int th = 1 << (31 - __builtin_clz(h));
+    if (tw < w) tw <<= 1;
+    if (th < h) th <<= 1;
+
+    switch (decoded.info.format) {
+        case ANDROID_BITMAP_FORMAT_RGBA_8888:
+            if (!useNpotTextures && (tw != w || th != h)) {
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, tw, th, 0, GL_RGBA,
+                        GL_UNSIGNED_BYTE, nullptr);
+                glTexSubImage2D(GL_TEXTURE_2D, 0,
+                        0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, decoded.pixels);
+            } else {
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA,
+                        GL_UNSIGNED_BYTE, decoded.pixels);
+            }
+            break;
+
+        case ANDROID_BITMAP_FORMAT_RGB_565:
+            if (!useNpotTextures && (tw != w || th != h)) {
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, tw, th, 0, GL_RGB,
+                        GL_UNSIGNED_SHORT_5_6_5, nullptr);
+                glTexSubImage2D(GL_TEXTURE_2D, 0,
+                        0, 0, w, h, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, decoded.pixels);
+            } else {
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, w, h, 0, GL_RGB,
+                        GL_UNSIGNED_SHORT_5_6_5, decoded.pixels);
+            }
+            break;
+        default:
+            break;
+    }
+
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+    if (width != nullptr) *width = w;
+    if (height != nullptr) *height = h;
+}
+
+}  // namespace
 
 status_t BootAnimation::initTexture(Texture* texture, AssetManager& assets,
         const char* name, bool premultiplyAlpha) {
@@ -298,64 +369,14 @@ status_t BootAnimation::initTexture(Texture* texture, AssetManager& assets,
 status_t BootAnimation::initTexture(FileMap* map, int* width, int* height,
     bool premultiplyAlpha) {
     ATRACE_CALL();
-    AndroidBitmapInfo bitmapInfo;
-    void* pixels = decodeImage(map->getDataPtr(), map->getDataLength(), &bitmapInfo,
-        premultiplyAlpha, mDecodeOpaqueImageTo565);
-    auto pixelDeleter = std::unique_ptr<void, decltype(free)*>{ pixels, free };
+    DecodedFrameBitmap decoded = decodeFrameMap(map, premultiplyAlpha, mDecodeOpaqueImageTo565);
+    auto pixelDeleter = std::unique_ptr<void, decltype(free)*>{ decoded.pixels, free };
 
-    // FileMap memory is never released until application exit.
-    // Release it now as the texture is already loaded and the memory used for
-    // the packed resource can be released.
-    delete map;
-
-    if (!pixels) {
+    if (!decoded.pixels) {
         return NO_INIT;
     }
 
-    const int w = bitmapInfo.width;
-    const int h = bitmapInfo.height;
-
-    int tw = 1 << (31 - __builtin_clz(w));
-    int th = 1 << (31 - __builtin_clz(h));
-    if (tw < w) tw <<= 1;
-    if (th < h) th <<= 1;
-
-    switch (bitmapInfo.format) {
-        case ANDROID_BITMAP_FORMAT_RGBA_8888:
-            if (!mUseNpotTextures && (tw != w || th != h)) {
-                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, tw, th, 0, GL_RGBA,
-                        GL_UNSIGNED_BYTE, nullptr);
-                glTexSubImage2D(GL_TEXTURE_2D, 0,
-                        0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
-            } else {
-                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA,
-                        GL_UNSIGNED_BYTE, pixels);
-            }
-            break;
-
-        case ANDROID_BITMAP_FORMAT_RGB_565:
-            if (!mUseNpotTextures && (tw != w || th != h)) {
-                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, tw, th, 0, GL_RGB,
-                        GL_UNSIGNED_SHORT_5_6_5, nullptr);
-                glTexSubImage2D(GL_TEXTURE_2D, 0,
-                        0, 0, w, h, GL_RGB, GL_UNSIGNED_SHORT_5_6_5, pixels);
-            } else {
-                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, w, h, 0, GL_RGB,
-                        GL_UNSIGNED_SHORT_5_6_5, pixels);
-            }
-            break;
-        default:
-            break;
-    }
-
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-
-    *width = w;
-    *height = h;
-
+    uploadDecodedTexture(decoded, mUseNpotTextures, width, height);
     return NO_ERROR;
 }
 
@@ -487,8 +508,20 @@ status_t BootAnimation::initDisplaysAndSurfaces() {
     mEgl = eglGetDisplay(EGL_DEFAULT_DISPLAY);
     eglInitialize(mEgl, nullptr, nullptr);
     EGLConfig config = getEglConfig(mEgl);
-    EGLint contextAttributes[] = {EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE};
-    mEglContext = eglCreateContext(mEgl, config, nullptr, contextAttributes);
+    mEglContext = EGL_NO_CONTEXT;
+    const char* eglExtensions = eglQueryString(mEgl, EGL_EXTENSIONS);
+    if (eglExtensions != nullptr && strstr(eglExtensions, "EGL_IMG_context_priority") != nullptr) {
+        EGLint highPrioAttrs[] = {
+            EGL_CONTEXT_CLIENT_VERSION, 2,
+            EGL_CONTEXT_PRIORITY_LEVEL_IMG, EGL_CONTEXT_PRIORITY_HIGH_IMG,
+            EGL_NONE
+        };
+        mEglContext = eglCreateContext(mEgl, config, nullptr, highPrioAttrs);
+    }
+    if (mEglContext == EGL_NO_CONTEXT) {
+        EGLint contextAttributes[] = {EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE};
+        mEglContext = eglCreateContext(mEgl, config, nullptr, contextAttributes);
+    }
 
     mMaxWidth = android::base::GetIntProperty("ro.surface_flinger.max_graphics_width", 0);
     mMaxHeight = android::base::GetIntProperty("ro.surface_flinger.max_graphics_height", 0);
@@ -1501,6 +1534,16 @@ bool BootAnimation::playAnimation(const Animation& animation) {
     const size_t numParts = animation.parts.size();
     nsecs_t frameDuration = s2ns(1) / animation.fps;
 
+    if (animation.fps > 0) {
+        SurfaceComposerClient::Transaction t;
+        for (const auto& display : mDisplays) {
+            t.setFrameRate(display.surfaceControl, static_cast<float>(animation.fps),
+                           ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
+                           ANATIVEWINDOW_CHANGE_FRAME_RATE_ALWAYS);
+        }
+        t.apply();
+    }
+
     SLOGD("%sAnimationShownTiming start time: %" PRId64 "ms", mShuttingDown ? "Shutdown" : "Boot",
             elapsedRealtime());
 
@@ -1561,6 +1604,13 @@ bool BootAnimation::playAnimation(const Animation& animation) {
             const bool displayProgress = animation.progressEnabled && (partIdx == (numParts - 1)) &&
                     android::base::GetIntProperty(PROGRESS_PROP_NAME, 0) != 0;
 
+            std::future<DecodedFrameBitmap> prefetchedFrame;
+            if (frameIdx == 0 && numFramesInPart > 0) {
+                prefetchedFrame = std::async(std::launch::async, decodeFrameMap,
+                                             part.frames[0].map, false, mDecodeOpaqueImageTo565);
+            }
+            nsecs_t nextFrameTime = systemTime() + frameDuration;
+
             for (size_t frameIdxInPart = 0; frameIdxInPart < numFramesInPart; frameIdxInPart++) {
                 if (shouldStopPlayingPart(part, fadedFramesCount, lastDisplayedProgress)) break;
 
@@ -1578,19 +1628,26 @@ bool BootAnimation::playAnimation(const Animation& animation) {
                 processDisplayEvents();
 
                 const Animation::Frame& frame(part.frames[frameIdxInPart]);
-                nsecs_t lastFrame = systemTime();
 
                 if (frameIdx > 0) {
                     glBindTexture(GL_TEXTURE_2D, frame.tid);
                 } else {
+                    DecodedFrameBitmap decoded = prefetchedFrame.get();
+                    auto pixelDeleter =
+                            std::unique_ptr<void, decltype(free)*>{ decoded.pixels, free };
+                    if (frameIdxInPart + 1 < numFramesInPart) {
+                        prefetchedFrame = std::async(
+                                std::launch::async, decodeFrameMap,
+                                part.frames[frameIdxInPart + 1].map, false, mDecodeOpaqueImageTo565);
+                    }
                     if (part.count != 1) {
                         glGenTextures(1, &frame.tid);
                         glBindTexture(GL_TEXTURE_2D, frame.tid);
                     }
-                    int w, h;
-                    // Set decoding option to alpha unpremultiplied so that the R, G, B channels
-                    // of transparent pixels are preserved.
-                    initTexture(frame.map, &w, &h, false /* don't premultiply alpha */);
+                    if (decoded.pixels) {
+                        // Upload unpremultiplied pixels so transparent channel values are kept.
+                        uploadDecodedTexture(decoded, mUseNpotTextures);
+                    }
                 }
 
                 float fade = 0;
@@ -1662,22 +1719,25 @@ bool BootAnimation::playAnimation(const Animation& animation) {
                 }
 
 
-                nsecs_t now = systemTime();
-                nsecs_t delay = frameDuration - (now - lastFrame);
-                //SLOGD("%lld, %lld", ns2ms(now - lastFrame), ns2ms(delay));
-                lastFrame = now;
-
-                if (delay > 0) {
+                const nsecs_t now = systemTime();
+                if (now < nextFrameTime) {
                     struct timespec spec;
-                    spec.tv_sec  = (now + delay) / 1000000000;
-                    spec.tv_nsec = (now + delay) % 1000000000;
+                    spec.tv_sec = nextFrameTime / 1000000000;
+                    spec.tv_nsec = nextFrameTime % 1000000000;
                     int err;
                     do {
                         err = clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &spec, nullptr);
                     } while (err == EINTR);
+                    nextFrameTime += frameDuration;
+                } else {
+                    // Resync cleanly after slow frames instead of bursting caught-up swaps.
+                    nextFrameTime = now + frameDuration;
                 }
 
                 checkExit();
+            }
+            if (prefetchedFrame.valid()) {
+                free(prefetchedFrame.get().pixels);
             }
 
             int pauseDuration = part.pause * ns2us(frameDuration);
