@@ -51,8 +51,10 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.Process;
 import android.os.RemoteException;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.text.TextUtils;
 import android.util.ArraySet;
 import android.util.AttributeSet;
@@ -1077,6 +1079,11 @@ public class SurfaceView extends View implements ViewRootImpl.SurfaceChangedCall
      * @param isSecure True if the surface view is secure.
      */
     public void setSecure(boolean isSecure) {
+        if (isSecure && mContext != null && !Process.isIsolated()
+                && Settings.Secure.getInt(mContext.getContentResolver(),
+                        Settings.Secure.WINDOW_IGNORE_SECURE, 0) == 1) {
+            isSecure = false;
+        }
         if (isSecure) {
             mSurfaceFlags |= SurfaceControl.SECURE;
         } else {
