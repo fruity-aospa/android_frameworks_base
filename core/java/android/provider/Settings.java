@@ -6993,7 +6993,76 @@ public final class Settings {
          * @author Carlo Savignano
          * @hide
          */
+        @Readable
         public static final String POCKET_JUDGE = "pocket_judge";
+
+        /**
+         * Brightness slider visibility in QS:
+         * 0: Hidden
+         * 1: Expanded Quick Settings only (default)
+         * 2: Always shown (QQS and QS)
+         * @hide
+         */
+        @Readable
+        public static final String QS_SHOW_BRIGHTNESS = "qs_show_brightness";
+
+        /**
+         * Whether to show the QS brightness slider below the tile grid.
+         * @hide
+         */
+        @Readable
+        public static final String QS_BRIGHTNESS_POSITION_BOTTOM =
+                "qs_brightness_position_bottom";
+
+        /**
+         * Whether to show the adaptive brightness toggle next to the QS brightness slider.
+         * @hide
+         */
+        @Readable
+        public static final String QS_SHOW_AUTO_BRIGHTNESS_BUTTON =
+                "qs_show_auto_brightness_button";
+
+        /**
+         * Whether the QS brightness slider uses a circular capsule style.
+         * @hide
+         */
+        @Readable
+        public static final String QS_BRIGHTNESS_SLIDER_ROUND = "qs_brightness_slider_round";
+
+        /**
+         * Whether Quick Settings tiles use circular/pill shapes.
+         * @hide
+         */
+        @Readable
+        public static final String QS_TILES_CIRCULAR = "qs_tiles_circular";
+
+        /**
+         * Circular Quick Settings tile height in dp (72..80).
+         * @hide
+         */
+        @Readable
+        public static final String QS_TILES_CIRCULAR_SIZE = "qs_tiles_circular_size";
+
+        /**
+         * Whether active dual-target QS tiles fill with Monet accent color.
+         * @hide
+         */
+        @Readable
+        public static final String QS_TILE_ACCENT_FILL = "qs_tile_accent_fill";
+
+        /**
+         * Custom horizontal spacing between QS tiles in dp (0 = default, 4..24).
+         * @hide
+         */
+        @Readable
+        public static final String QS_TILE_SPACING_H = "qs_tile_spacing_horizontal";
+
+        /**
+         * Custom vertical spacing between QS tiles in dp (0 = default, 4..24).
+         * @hide
+         */
+        @Readable
+        public static final String QS_TILE_SPACING_V = "qs_tile_spacing_vertical";
 
         /**
          * @hide

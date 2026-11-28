@@ -29,6 +29,7 @@ import com.android.systemui.qs.panels.domain.interactor.tilesAvailabilityInterac
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.infiniteGridLayout
 import com.android.systemui.qs.pipeline.domain.interactor.currentTilesInteractor
 import com.android.systemui.qs.pipeline.domain.interactor.minimumTilesInteractor
+import com.android.systemui.util.settings.data.repository.userAwareSystemSettingsRepository
 
 val Kosmos.editModeViewModel by
     Kosmos.Fixture {
@@ -45,5 +46,6 @@ val Kosmos.editModeViewModel by
             testDispatcher,
             gridLayoutTypeInteractor,
             gridLayoutMap,
+            userAwareSystemSettingsRepository,
         )
     }

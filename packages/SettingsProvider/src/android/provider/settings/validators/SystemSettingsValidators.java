@@ -310,5 +310,14 @@ public class SystemSettingsValidators {
         VALIDATORS.put(System.NOTIFICATION_VIBRATION_PATTERN, new InclusiveIntegerRangeValidator(0, 7));
         VALIDATORS.put(System.SHOW_BATTERY_ICON, BOOLEAN_VALIDATOR);
         VALIDATORS.put(System.SMART_5G, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.QS_SHOW_BRIGHTNESS, new InclusiveIntegerRangeValidator(0, 2));
+        VALIDATORS.put(System.QS_BRIGHTNESS_POSITION_BOTTOM, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.QS_SHOW_AUTO_BRIGHTNESS_BUTTON, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.QS_BRIGHTNESS_SLIDER_ROUND, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.QS_TILES_CIRCULAR, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.QS_TILES_CIRCULAR_SIZE, new InclusiveIntegerRangeValidator(72, 80));
+        VALIDATORS.put(System.QS_TILE_ACCENT_FILL, BOOLEAN_VALIDATOR);
+        VALIDATORS.put(System.QS_TILE_SPACING_H, new InclusiveIntegerRangeValidator(0, 24));
+        VALIDATORS.put(System.QS_TILE_SPACING_V, new InclusiveIntegerRangeValidator(0, 24));
     }
 }

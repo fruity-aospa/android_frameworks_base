@@ -123,6 +123,7 @@ fun ContentScope.QuickSettingsContent(
                 }
             },
         mediaInRow = mediaInRow,
+        brightnessBottom = viewModel.isBrightnessSliderBottom,
         modifier =
             modifier
                 .element(Elements.QuickSettingsContent)
@@ -137,6 +138,7 @@ private fun QuickSettingsPanelLayout(
     tiles: @Composable () -> Unit,
     media: @Composable () -> Unit,
     mediaInRow: Boolean,
+    brightnessBottom: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     if (mediaInRow) {
@@ -145,7 +147,7 @@ private fun QuickSettingsPanelLayout(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = modifier,
         ) {
-            brightness()
+            if (!brightnessBottom) brightness()
             Row(
                 horizontalArrangement = spacedBy(QuickSettingsShade.Dimensions.HorizontalPadding),
                 verticalAlignment = Alignment.CenterVertically,
@@ -153,6 +155,7 @@ private fun QuickSettingsPanelLayout(
                 Box(modifier = Modifier.weight(1f)) { tiles() }
                 Box(modifier = Modifier.weight(1f)) { media() }
             }
+            if (brightnessBottom) brightness()
         }
     } else {
         Column(
@@ -160,8 +163,9 @@ private fun QuickSettingsPanelLayout(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = modifier,
         ) {
-            brightness()
+            if (!brightnessBottom) brightness()
             tiles()
+            if (brightnessBottom) brightness()
             media()
         }
     }

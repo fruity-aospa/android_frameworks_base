@@ -16,6 +16,7 @@
 
 package com.android.systemui.qs.ui.viewmodel
 
+import android.provider.Settings
 import android.view.Display
 import com.android.systemui.brightness.ui.viewmodel.BrightnessSliderViewModel
 import com.android.systemui.display.data.repository.DisplayTypeRepository
@@ -31,6 +32,7 @@ import com.android.systemui.qs.panels.ui.viewmodel.MediaInRowInLandscapeViewMode
 import com.android.systemui.qs.panels.ui.viewmodel.TileGridViewModel
 import com.android.systemui.shade.ShadeDisplayAware
 import com.android.systemui.shade.ui.viewmodel.ShadeHeaderViewModel
+import com.android.systemui.shared.settings.data.repository.SystemSettingsRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -51,9 +53,10 @@ constructor(
     val mediaViewModelFactory: MediaViewModel.Factory,
     mediaInRowInLandscapeViewModelFactory: MediaInRowInLandscapeViewModel.Factory,
     @ShadeDisplayAware shadeDisplayTypeRepository: DisplayTypeRepository,
+    systemSettingsRepository: SystemSettingsRepository,
 ) : HydratedActivatable() {
 
-    val isBrightnessSliderVisible by
+    private val isInternalDisplay by
         shadeDisplayTypeRepository.displayType
             // The shade could be on an external display: in that case the slider shouldn't
             // be visible.
@@ -61,6 +64,22 @@ constructor(
             .hydratedStateOf(
                 initialValue = shadeDisplayTypeRepository.displayType.value == Display.TYPE_INTERNAL
             )
+
+    private val brightnessSliderVisibility by
+        systemSettingsRepository
+            .intSetting(Settings.System.QS_SHOW_BRIGHTNESS, 1)
+            .hydratedStateOf(1)
+
+    val isBrightnessSliderBottom by
+        systemSettingsRepository
+            .boolSetting(Settings.System.QS_BRIGHTNESS_POSITION_BOTTOM, false)
+            .hydratedStateOf(false)
+
+    val isBrightnessSliderVisible: Boolean
+        get() = isInternalDisplay && brightnessSliderVisibility != 0
+
+    val isBrightnessSliderVisibleInQqs: Boolean
+        get() = isInternalDisplay && brightnessSliderVisibility == 2
 
     val isEditing by editModeViewModel.isEditing.hydratedStateOf()
 

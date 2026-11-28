@@ -34,14 +34,16 @@ fun EditMode(viewModel: EditModeViewModel, modifier: Modifier = Modifier) {
 
     DisposableEffect(Unit) { onDispose { viewModel.stopEditing() } }
 
-    Column(modifier) {
-        gridLayout.EditTileGrid(
-            tiles,
-            Modifier,
-            viewModel::addTile,
-            viewModel::removeTile,
-            viewModel::setTiles,
-            viewModel::stopEditing,
-        )
+    QsCustomizationSettings(viewModel.systemSettings) {
+        Column(modifier) {
+            gridLayout.EditTileGrid(
+                tiles,
+                Modifier,
+                viewModel::addTile,
+                viewModel::removeTile,
+                viewModel::setTiles,
+                viewModel::stopEditing,
+            )
+        }
     }
 }

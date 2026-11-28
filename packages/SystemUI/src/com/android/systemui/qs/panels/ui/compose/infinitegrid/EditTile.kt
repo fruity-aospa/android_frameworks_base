@@ -56,6 +56,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -68,8 +69,10 @@ import androidx.compose.foundation.layout.requiredHeightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridItemScope
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -174,6 +177,8 @@ import com.android.systemui.qs.panels.ui.compose.EditTileListState.Companion.INV
 import com.android.systemui.qs.panels.ui.compose.dragAndDropRemoveZone
 import com.android.systemui.qs.panels.ui.compose.dragAndDropTileList
 import com.android.systemui.qs.panels.ui.compose.dragAndDropTileSource
+import com.android.systemui.qs.panels.ui.compose.qsTileHorizontalSpacing
+import com.android.systemui.qs.panels.ui.compose.qsTileVerticalSpacing
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.InactiveTileCornerRadius
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.TileArrangementPadding
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.TileHeight
@@ -680,8 +685,8 @@ private fun TileLazyGrid(
     LazyVerticalGrid(
         state = state,
         columns = columns,
-        verticalArrangement = spacedBy(TileArrangementPadding),
-        horizontalArrangement = spacedBy(TileArrangementPadding),
+        verticalArrangement = spacedBy(qsTileVerticalSpacing()),
+        horizontalArrangement = spacedBy(qsTileHorizontalSpacing()),
         contentPadding = contentPadding,
         userScrollEnabled = false,
         modifier = modifier,
@@ -802,7 +807,7 @@ private fun AvailableTileGrid(
                     )
                     tileSpecs.chunked(columns).forEach { row ->
                         Row(
-                            horizontalArrangement = spacedBy(TileArrangementPadding),
+                            horizontalArrangement = spacedBy(qsTileHorizontalSpacing()),
                             modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
                         ) {
                             for (tileSpec in row) {
@@ -861,18 +866,26 @@ fun LazyGridScope.EditTiles(
         span = { _, item -> item.span },
         contentType = { _, _ -> TileType },
     ) { index, cell ->
+        val tileHeight = TileHeight
         when (cell) {
             is TileGridCell ->
                 if (listState.isMoving(cell.tile.tileSpec)) {
                     // If the tile is being moved, replace it with a visible spacer
                     SpacerGridCell(
-                        Modifier.background(
-                            color =
-                                MaterialTheme.colorScheme.secondary.copy(
-                                    alpha = EditModeTileDefaults.PLACEHOLDER_ALPHA
-                                ),
-                            shape = RoundedCornerShape(InactiveTileCornerRadius),
-                        )
+                        Modifier.thenIf(LocalUseCircularQsTileShapes.current && cell.isIcon) {
+                                Modifier.fillMaxWidth()
+                                    .height(tileHeight)
+                                    .wrapContentSize(Alignment.Center)
+                                    .widthIn(max = tileHeight)
+                                    .aspectRatio(1f)
+                            }
+                            .background(
+                                color =
+                                    MaterialTheme.colorScheme.secondary.copy(
+                                        alpha = EditModeTileDefaults.PLACEHOLDER_ALPHA
+                                    ),
+                                shape = RoundedCornerShape(InactiveTileCornerRadius),
+                            )
                     )
                 } else {
                     TileGridCell(
@@ -1140,6 +1153,8 @@ private fun AvailableTileGridCell(
     val clickLabel =
         stringResource(id = R.string.accessibility_qs_edit_named_tile_add_action, cell.label.text)
 
+    val tileHeight = TileHeight
+
     // Displays the tile as an icon tile with the label underneath
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1177,6 +1192,11 @@ private fun AvailableTileGridCell(
             Box(
                 Modifier.then(draggableModifier)
                     .fillMaxSize()
+                    .thenIf(LocalUseCircularQsTileShapes.current) {
+                        Modifier.wrapContentSize(Alignment.Center)
+                            .widthIn(max = tileHeight)
+                            .aspectRatio(1f)
+                    }
                     .borderOnFocus(
                         MaterialTheme.colorScheme.secondary,
                         CornerSize(InactiveTileCornerRadius),
@@ -1281,6 +1301,8 @@ fun EditTile(
     val defaultStartPadding = CommonTileDefaults.StartPadding
     val iconSizeDiff = CommonTileDefaults.SmallTileIconSize - CommonTileDefaults.LargeTileIconSize
     val toggleTargetSize = ToggleTargetSize
+    val circular = LocalUseCircularQsTileShapes.current
+    val tileHeight = TileHeight
     Row(
         horizontalArrangement = spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1311,7 +1333,9 @@ fun EditTile(
                                 min?.let {
                                     iconHorizontalCenter(
                                         padding = defaultStartPadding,
-                                        containerSize = it.roundToInt(),
+                                        containerSize =
+                                            if (circular) minOf(it, tileHeight.toPx()).roundToInt()
+                                            else it.roundToInt(),
                                         toggleTargetSize = toggleTargetSize,
                                     )
                                 } ?: 0f

@@ -732,6 +732,35 @@ constructor(
                             listening = isListening,
                         )
                     }
+                val QqsBrightness =
+                    @Composable {
+                        if (viewModel.isBrightnessSliderVisibleInQqs) {
+                            Box(
+                                Modifier.systemGestureExclusionInShade(
+                                    enabled = {
+                                        layoutState.transitionState is TransitionState.Idle &&
+                                            viewModel.isNotTransitioning
+                                    }
+                                )
+                            ) {
+                                AlwaysDarkMode {
+                                    BrightnessSliderContainer(
+                                        viewModel =
+                                            viewModel.containerViewModel.brightnessSliderViewModel,
+                                        containerColors =
+                                            ContainerColors(
+                                                Color.Transparent,
+                                                ContainerColors.defaultContainerColor,
+                                            ),
+                                        modifier =
+                                            Modifier.fillMaxWidth().thenIf(!isListening()) {
+                                                Modifier.gesturesDisabled()
+                                            },
+                                    )
+                                }
+                            }
+                        }
+                    }
                 val Media =
                     @Composable {
                         if (viewModel.qqsMediaVisible) {
@@ -769,9 +798,11 @@ constructor(
                                 .padding(horizontal = qsHorizontalMargin())
                     ) {
                         QuickQuickSettingsLayout(
+                            brightness = QqsBrightness,
                             tiles = Tiles,
                             media = Media,
                             mediaInRow = viewModel.qqsMediaInRow,
+                            brightnessBottom = viewModel.isBrightnessSliderBottom,
                         )
                     }
                 }
@@ -927,6 +958,7 @@ constructor(
                                 tiles = TileGrid,
                                 media = Media,
                                 mediaInRow = viewModel.qsMediaInRow,
+                                brightnessBottom = viewModel.isBrightnessSliderBottom,
                             )
                         }
                     }
@@ -1423,18 +1455,26 @@ fun QuickQuickSettingsLayout(
     tiles: @Composable () -> Unit,
     media: @Composable () -> Unit,
     mediaInRow: Boolean,
+    brightness: @Composable () -> Unit = {},
+    brightnessBottom: Boolean = false,
 ) {
     if (mediaInRow) {
-        Row(
-            horizontalArrangement = spacedBy(QuickSettingsShade.Dimensions.HorizontalPadding),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(modifier = Modifier.weight(1f)) { tiles() }
-            Box(modifier = Modifier.weight(1f)) { media() }
+        Column(verticalArrangement = spacedBy(dimensionResource(R.dimen.qs_tile_margin_vertical))) {
+            if (!brightnessBottom) brightness()
+            Row(
+                horizontalArrangement = spacedBy(QuickSettingsShade.Dimensions.HorizontalPadding),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.weight(1f)) { tiles() }
+                Box(modifier = Modifier.weight(1f)) { media() }
+            }
+            if (brightnessBottom) brightness()
         }
     } else {
         Column(verticalArrangement = spacedBy(dimensionResource(R.dimen.qs_tile_margin_vertical))) {
+            if (!brightnessBottom) brightness()
             tiles()
+            if (brightnessBottom) brightness()
             media()
         }
     }
@@ -1448,13 +1488,14 @@ fun QuickSettingsLayout(
     tiles: @Composable () -> Unit,
     media: @Composable () -> Unit,
     mediaInRow: Boolean,
+    brightnessBottom: Boolean = false,
 ) {
     if (mediaInRow) {
         Column(
             verticalArrangement = spacedBy(QuickSettingsShade.Dimensions.VerticalPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            brightness()
+            if (!brightnessBottom) brightness()
             Row(
                 horizontalArrangement = spacedBy(QuickSettingsShade.Dimensions.HorizontalPadding),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1462,14 +1503,16 @@ fun QuickSettingsLayout(
                 Box(modifier = Modifier.weight(1f)) { tiles() }
                 Box(modifier = Modifier.weight(1f)) { media() }
             }
+            if (brightnessBottom) brightness()
         }
     } else {
         Column(
             verticalArrangement = spacedBy(QuickSettingsShade.Dimensions.VerticalPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            brightness()
+            if (!brightnessBottom) brightness()
             tiles()
+            if (brightnessBottom) brightness()
             media()
         }
     }

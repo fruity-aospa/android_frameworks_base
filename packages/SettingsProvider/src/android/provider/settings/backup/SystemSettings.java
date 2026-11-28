@@ -134,7 +134,16 @@ public class SystemSettings {
                 Settings.System.MIN_REFRESH_RATE,
                 Settings.System.ACCESSIBILITY_FORCE_INVERT_COLOR_OVERRIDE_PACKAGES_TO_DISABLE,
                 Settings.System.RINGTONE_VIBRATION_PATTERN,
-                Settings.System.NOTIFICATION_VIBRATION_PATTERN
+                Settings.System.NOTIFICATION_VIBRATION_PATTERN,
+                Settings.System.QS_SHOW_BRIGHTNESS,
+                Settings.System.QS_BRIGHTNESS_POSITION_BOTTOM,
+                Settings.System.QS_SHOW_AUTO_BRIGHTNESS_BUTTON,
+                Settings.System.QS_BRIGHTNESS_SLIDER_ROUND,
+                Settings.System.QS_TILES_CIRCULAR,
+                Settings.System.QS_TILES_CIRCULAR_SIZE,
+                Settings.System.QS_TILE_ACCENT_FILL,
+                Settings.System.QS_TILE_SPACING_H,
+                Settings.System.QS_TILE_SPACING_V
         ));
         return settings.toArray(new String[0]);
     }
