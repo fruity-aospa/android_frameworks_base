@@ -589,6 +589,10 @@ fun BrightnessSliderContainer(
                             it.actionMasked == MotionEvent.ACTION_UP ||
                                 it.actionMasked == MotionEvent.ACTION_CANCEL
                         ) {
+                            if (dragging) {
+                                dragging = false
+                                viewModel.setIsDragging(false)
+                            }
                             viewModel.emitBrightnessTouchForFalsing()
                         }
                         false
