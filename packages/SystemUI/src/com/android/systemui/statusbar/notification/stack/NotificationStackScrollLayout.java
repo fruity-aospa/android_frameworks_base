@@ -26,6 +26,7 @@ import static android.view.MotionEvent.ACTION_UP;
 import static com.android.app.tracing.TrackGroupUtils.trackGroup;
 import static com.android.internal.jank.InteractionJankMonitor.CUJ_NOTIFICATION_SHADE_SCROLL_FLING;
 import static com.android.internal.jank.InteractionJankMonitor.CUJ_SHADE_CLEAR_ALL;
+import static com.android.systemui.Flags.lockscreenBlurForNotifications;
 import static com.android.systemui.Flags.notificationDebugDrawing;
 import static com.android.systemui.Flags.physicalNotificationMovement;
 import static com.android.systemui.Flags.widerLandscapeNotifications;
@@ -623,6 +624,10 @@ public class NotificationStackScrollLayout
      */
     private HeightSuppressionState mSuppressHeightState = HeightSuppressionState.None;
     private boolean mIsOnLockscreen;
+    /** Whether child rows have been told to drop their background blur regions. */
+    private boolean mBlurRegionsSuppressed;
+    /** Whether this stack, or an ancestor, is hidden, which a row's blur region does not follow. */
+    private boolean mBlurRegionsHidden;
 
     /** Pass splitShadeStateController to view and update split shade */
     public void passSplitShadeStateController(SplitShadeStateController splitShadeStateController) {
@@ -1713,10 +1718,39 @@ public class NotificationStackScrollLayout
     @Override
     public void setAlpha(float alpha) {
         super.setAlpha(alpha);
+        updateChildrenBlurRegionSuppression(alpha);
         if (Trace.isEnabled()) {
             Trace.setCounter(
                     trackGroup(/* groupName= */ "shade", /* trackName= */ "NSSLResultingAlpha"),
                     (int) (alpha * 100));
+        }
+    }
+
+    @Override
+    public void onVisibilityAggregated(boolean isVisible) {
+        super.onVisibilityAggregated(isVisible);
+        // The bouncer hides the stack without fading it; the rows' window blur would stay behind
+        // as empty glass cards under it.
+        if (mBlurRegionsHidden != !isVisible) {
+            mBlurRegionsHidden = !isVisible;
+            updateChildrenBlurRegionSuppression(getAlpha());
+        }
+    }
+
+    /** Drop child blur regions while faded out (they ignore ancestor alpha), restore when visible. */
+    private void updateChildrenBlurRegionSuppression(float alpha) {
+        if (!lockscreenBlurForNotifications()) {
+            return;
+        }
+        boolean suppressed = alpha < 0.01f || mBlurRegionsHidden;
+        if (mBlurRegionsSuppressed == suppressed) {
+            return;
+        }
+        mBlurRegionsSuppressed = suppressed;
+        for (int i = 0; i < getChildCount(); i++) {
+            if (getChildAt(i) instanceof ActivatableNotificationView anv) {
+                anv.setBlurRegionSuppressed(suppressed);
+            }
         }
     }
 
@@ -3471,6 +3505,9 @@ public class NotificationStackScrollLayout
                     mOnChildSensitivityChangedListener);
             if (SceneContainerFlag.isEnabled()) {
                 row.setOnKeyguard(mIsOnLockscreen);
+            }
+            if (mBlurRegionsSuppressed) {
+                row.setBlurRegionSuppressed(true);
             }
         }
         generateAddAnimation(child, false /* fromMoreCard */);
