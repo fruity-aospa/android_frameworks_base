@@ -93,11 +93,15 @@ public class LightsService extends SystemService {
         private final LightsManagerBinderService.Session.EventListener mSessionListener =
                 new Session.EventListener() {
                     @Override
-                    public void onEffectPlaybackComplete(Session session) {
+                    public void onEffectPlaybackComplete(
+                            Session session, MultiLightEffect completedEffect) {
                         synchronized (LightsService.this) {
-                            session.transitionToNextEffect();
-
-                            computeAndApplyLightConfigurationsLocked();
+                            if (!mSessions.contains(session)) {
+                                return;
+                            }
+                            if (session.transitionToNextEffect(completedEffect)) {
+                                computeAndApplyLightConfigurationsLocked();
+                            }
                         }
                     }
                 };
@@ -353,6 +357,7 @@ public class LightsService extends SystemService {
             synchronized (LightsService.this) {
                 final Session session = getSessionLocked(token);
                 if (session != null) {
+                    session.clearEffectQueue();
                     mSessions.remove(session);
                     computeAndApplyLightConfigurationsLocked();
                     token.unlinkToDeath(LightsManagerBinderService.this, 0);
@@ -512,7 +517,7 @@ public class LightsService extends SystemService {
 
         final class Session implements Comparable<Session> {
             public interface EventListener {
-                void onEffectPlaybackComplete(Session session);
+                void onEffectPlaybackComplete(Session session, MultiLightEffect completedEffect);
             }
 
             private static final int MAX_EFFECT_QUEUE_SIZE = 10;
@@ -536,7 +541,9 @@ public class LightsService extends SystemService {
                 LightConfiguration previousConfig = mConfigurations.get(lightId);
                 // If the light was part of an effect, clear the effect first.
                 if (previousConfig != null && previousConfig.isDynamic()) {
-                    clearEffectConfiguration(mEffects.getFirst());
+                    if (!mEffects.isEmpty()) {
+                        clearEffectConfiguration(mEffects.getFirst());
+                    }
                     clearEffectQueue();
                 }
 
@@ -564,7 +571,10 @@ public class LightsService extends SystemService {
                 }
             }
 
-            void transitionToNextEffect() {
+            boolean transitionToNextEffect(MultiLightEffect completedEffect) {
+                if (mEffects.isEmpty() || mEffects.peek() != completedEffect) {
+                    return false;
+                }
                 // Remove the effect that just ended playback and clear the state.
                 clearEffectConfiguration(mEffects.pop());
 
@@ -572,6 +582,7 @@ public class LightsService extends SystemService {
                 if (nextEffect != null) {
                     applyEffectConfiguration(nextEffect);
                 }
+                return true;
             }
 
             private void applyEffectConfiguration(MultiLightEffect effect) {
@@ -584,7 +595,7 @@ public class LightsService extends SystemService {
                 if (effect.getIterations() > 0) {
                     mHandler.postDelayed(
                             () -> {
-                                mListener.onEffectPlaybackComplete(this);
+                                mListener.onEffectPlaybackComplete(this, effect);
                             },
                             /* token= */this,
                             effect.getTotalDurationMillis());
