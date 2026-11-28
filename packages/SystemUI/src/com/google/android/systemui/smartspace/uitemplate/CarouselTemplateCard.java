@@ -110,21 +110,30 @@ public class CarouselTemplateCard extends BcSmartspaceCardSecondary {
                             .horizontalChainStyle =
                     (4 - validItems) == 0 ? 1 : 0;
         }
-        for (int i = 0; i < validItems; i++) {
-            TextView upperText = getChildAt(i).findViewById(R.id.upper_text);
-            ImageView icon = getChildAt(i).findViewById(R.id.icon);
-            TextView lowerText = getChildAt(i).findViewById(R.id.lower_text);
-            BcSmartspaceTemplateDataUtils.setText(
-                    upperText,
-                    ((CarouselTemplateData.CarouselItem) carouselItems.get(i)).getUpperText());
+        int visibleItems = Math.min(validItems, 4);
+        for (int i = 0; i < visibleItems; i++) {
+            View column = getChildAt(i);
+            TextView upperText = column.findViewById(R.id.upper_text);
+            ImageView icon = column.findViewById(R.id.icon);
+            TextView lowerText = column.findViewById(R.id.lower_text);
+            CarouselTemplateData.CarouselItem item =
+                    (CarouselTemplateData.CarouselItem) carouselItems.get(i);
+            BcSmartspaceTemplateDataUtils.setText(upperText, item.getUpperText());
             BcSmartspaceTemplateDataUtils.updateVisibility(upperText, View.VISIBLE);
-            BcSmartspaceTemplateDataUtils.setIcon(
-                    icon, ((CarouselTemplateData.CarouselItem) carouselItems.get(i)).getImage());
+            BcSmartspaceTemplateDataUtils.setIcon(icon, item.getImage());
             BcSmartspaceTemplateDataUtils.updateVisibility(icon, View.VISIBLE);
-            BcSmartspaceTemplateDataUtils.setText(
-                    lowerText,
-                    ((CarouselTemplateData.CarouselItem) carouselItems.get(i)).getLowerText());
+            BcSmartspaceTemplateDataUtils.setText(lowerText, item.getLowerText());
             BcSmartspaceTemplateDataUtils.updateVisibility(lowerText, View.VISIBLE);
+            if (item.getTapAction() != null) {
+                BcSmartSpaceUtil.setOnClickListener(
+                        column,
+                        target,
+                        item.getTapAction(),
+                        eventNotifier,
+                        "CarouselTemplateCard",
+                        loggingInfo,
+                        0);
+            }
         }
         if (templateData.getCarouselAction() != null) {
             BcSmartSpaceUtil.setOnClickListener(
@@ -135,18 +144,6 @@ public class CarouselTemplateCard extends BcSmartspaceCardSecondary {
                     "CarouselTemplateCard",
                     loggingInfo,
                     0);
-        }
-        for (CarouselTemplateData.CarouselItem item : templateData.getCarouselItems()) {
-            if (item.getTapAction() != null) {
-                BcSmartSpaceUtil.setOnClickListener(
-                        this,
-                        target,
-                        item.getTapAction(),
-                        eventNotifier,
-                        "CarouselTemplateCard",
-                        loggingInfo,
-                        0);
-            }
         }
         return true;
     }

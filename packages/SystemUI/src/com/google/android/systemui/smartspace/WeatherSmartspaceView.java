@@ -63,15 +63,23 @@ public class WeatherSmartspaceView extends LinearLayout
                                     + " thread");
                 }
 
+                int userId = getContext().getUserId();
                 mBgHandler.post(
                         () -> {
-                            getContext()
-                                    .getContentResolver()
-                                    .registerContentObserver(
-                                            Settings.Secure.getUriFor("doze_always_on"),
-                                            false,
-                                            mAodSettingsObserver,
-                                            -1);
+                            try {
+                                getContext()
+                                        .getContentResolver()
+                                        .registerContentObserver(
+                                                Settings.Secure.getUriFor("doze_always_on"),
+                                                false,
+                                                mAodSettingsObserver,
+                                                userId);
+                            } catch (Exception e) {
+                                Log.w(
+                                        "WeatherSmartspaceView",
+                                        "Unable to register DOZE_ALWAYS_ON content observer: ",
+                                        e);
+                            }
                         });
             } catch (Exception e) {
                 Log.w(
@@ -164,7 +172,8 @@ public class WeatherSmartspaceView extends LinearLayout
                 if (headerAction == null) {
                     Log.d("WeatherSmartspaceView", "Passed-in header action is null");
                 } else {
-                    mView.setText(headerAction.getTitle().toString());
+                    mView.setText(
+                        headerAction.getTitle() != null ? headerAction.getTitle().toString() : "");
                     mView.setCompoundDrawablesRelative(null, null, null, null);
                     mIconDrawable.setIcon(
                             BcSmartSpaceUtil.getIconDrawableWithCustomSize(

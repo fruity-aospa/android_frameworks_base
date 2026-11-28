@@ -75,6 +75,7 @@ public class IcuDateTextView extends DoubleShadowTextView {
         super.onAttachedToWindow();
 
         if (mUpdatesOnAod) {
+            int userId = getContext().getUserId();
             try {
                 if (mBgHandler == null) {
                     Log.wtf(
@@ -87,17 +88,25 @@ public class IcuDateTextView extends DoubleShadowTextView {
                                     Settings.Secure.getUriFor("doze_always_on"),
                                     false,
                                     mAodSettingsObserver,
-                                    -1);
+                                    userId);
                 } else {
                     mBgHandler.post(
-                            () ->
+                            () -> {
+                                try {
                                     getContext()
                                             .getContentResolver()
                                             .registerContentObserver(
                                                     Settings.Secure.getUriFor("doze_always_on"),
                                                     false,
                                                     mAodSettingsObserver,
-                                                    -1));
+                                                    userId);
+                                } catch (Exception e) {
+                                    Log.w(
+                                            TAG,
+                                            "Unable to register DOZE_ALWAYS_ON content observer: ",
+                                            e);
+                                }
+                            });
                 }
             } catch (Exception e) {
                 Log.w(TAG, "Unable to register DOZE_ALWAYS_ON content observer: ", e);
@@ -107,14 +116,14 @@ public class IcuDateTextView extends DoubleShadowTextView {
                                     getContext().getContentResolver(),
                                     "doze_always_on",
                                     0,
-                                    getContext().getUserId())
+                                    userId)
                             == 1;
         }
 
         mHandler = new Handler();
         IntentFilter intentFilter = new IntentFilter();
-        intentFilter.addAction("Intent.ACTION_TIME_CHANGED");
-        intentFilter.addAction("Intent.ACTION_TIMEZONE_CHANGED");
+        intentFilter.addAction(Intent.ACTION_TIME_CHANGED);
+        intentFilter.addAction(Intent.ACTION_TIMEZONE_CHANGED);
 
         if (mBgHandler == null) {
             Log.w(TAG, "mBgHandler is not set! Fallback to make binder calls on main thread.");

@@ -1,5 +1,7 @@
 package com.google.android.systemui.smartspace;
 
+import android.app.Activity;
+import android.app.ActivityOptions;
 import android.app.PendingIntent;
 import android.app.smartspace.SmartspaceAction;
 import android.app.smartspace.SmartspaceTarget;
@@ -60,7 +62,7 @@ public abstract class BcSmartSpaceUtil {
                     eventNotifier.notifySmartspaceEvent(
                             new SmartspaceTargetEvent.Builder(1)
                                     .setSmartspaceTarget(target)
-                                    .setSmartspaceActionId(action.getId())
+                                    .setSmartspaceActionId(action != null ? action.getId() : null)
                                     .build());
                 }
                 intentStarter.startPendingIntent(view, pendingIntent, false);
@@ -79,6 +81,9 @@ public abstract class BcSmartSpaceUtil {
         @Override
         public final void startIntent(View view, Intent intent, boolean showOnLockscreen) {
             try {
+                if (!(view.getContext() instanceof Activity)) {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                }
                 view.getContext().startActivity(intent);
             } catch (ActivityNotFoundException | NullPointerException | SecurityException e) {
                 Log.e(tag, "Cannot invoke smartspace intent", e);
@@ -89,7 +94,10 @@ public abstract class BcSmartSpaceUtil {
         public final void startPendingIntent(
                 View view, PendingIntent pendingIntent, boolean showOnLockscreen) {
             try {
-                pendingIntent.send();
+                ActivityOptions options = ActivityOptions.makeBasic()
+                        .setPendingIntentBackgroundActivityStartMode(
+                                ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+                pendingIntent.send(options.toBundle());
             } catch (PendingIntent.CanceledException e) {
                 Log.e(tag, "Cannot invoke canceled smartspace intent", e);
             }
@@ -325,7 +333,10 @@ public abstract class BcSmartSpaceUtil {
                                 new SmartspaceTargetEvent.Builder(
                                                 SmartspaceTargetEvent.EVENT_TARGET_INTERACTION)
                                         .setSmartspaceTarget(target)
-                                        .setSmartspaceActionId(tapAction.getId().toString())
+                                        .setSmartspaceActionId(
+                                                tapAction.getId() != null
+                                                        ? tapAction.getId().toString()
+                                                        : null)
                                         .build());
                     }
                 });

@@ -100,7 +100,7 @@ public class CombinedCardsTemplateCard extends BcSmartspaceCardSecondary {
         Integer subCardResId =
                 BcSmartspaceTemplateDataUtils.TEMPLATE_TYPE_TO_SECONDARY_CARD_RES.get(
                         templateData.getTemplateType());
-        if (subCardResId == 0) {
+        if (subCardResId == null || subCardResId == 0) {
             BcSmartspaceTemplateDataUtils.updateVisibility(container, View.GONE);
             Log.w("CombinedCardsTemplateCard", "Combined sub-card res is null. Cannot set it up");
             return false;

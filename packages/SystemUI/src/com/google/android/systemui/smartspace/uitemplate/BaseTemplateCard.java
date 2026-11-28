@@ -327,7 +327,7 @@ public class BaseTemplateCard extends ConstraintLayout implements SmartspaceCard
         if (mExtrasGroup != null) {
             mSupplementalLineTextView = mExtrasGroup.findViewById(R.id.supplemental_line_text);
         }
-        if (mBgHandler != null) {
+        if (mBgHandler != null && mDateView != null) {
             mDateView.mBgHandler = mBgHandler;
         }
     }

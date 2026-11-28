@@ -154,7 +154,7 @@ public final class CardRecyclerViewAdapter
         primaryTextColor = attrColor;
         textColorOnBg = -1;
         currentTextColor = _isBackgroundEnabled ? -1 : attrColor;
-        configProvider = configProvider;
+        this.configProvider = configProvider;
         bgNonRemoteViewsHorizontalPadding =
                 root.getContext()
                         .getResources()

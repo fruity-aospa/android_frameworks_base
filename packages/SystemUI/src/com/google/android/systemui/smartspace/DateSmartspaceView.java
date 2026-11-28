@@ -67,22 +67,30 @@ public class DateSmartspaceView extends LinearLayout
                 throw new IllegalStateException(
                         "Must set background handler to avoid making binder calls on main thread");
             }
+            int userId = getContext().getUserId();
             mBgHandler.post(
                     () -> {
-                        getContext()
-                                .getContentResolver()
-                                .registerContentObserver(
-                                        Settings.Secure.getUriFor("doze_always_on"),
-                                        false,
-                                        mAodSettingsObserver,
-                                        -1);
+                        try {
+                            getContext()
+                                    .getContentResolver()
+                                    .registerContentObserver(
+                                            Settings.Secure.getUriFor("doze_always_on"),
+                                            false,
+                                            mAodSettingsObserver,
+                                            userId);
+                        } catch (Exception e) {
+                            Log.w(
+                                    "DateSmartspaceView",
+                                    "Unable to register DOZE_ALWAYS_ON content observer: ",
+                                    e);
+                        }
                     });
             mIsAodEnabled =
                     Settings.Secure.getIntForUser(
                                     getContext().getContentResolver(),
                                     "doze_always_on",
                                     0,
-                                    getContext().getUserId())
+                                    userId)
                             == 1;
         }
         BcSmartspaceCardLoggingInfo.Builder builder =
