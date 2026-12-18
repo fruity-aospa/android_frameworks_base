@@ -126,12 +126,14 @@ public class PackagePartitions {
      */
     @NonNull
     private static String getFingerprint() {
-        final String[] digestProperties = new String[SYSTEM_PARTITIONS.size() + 1];
+        final String[] digestProperties = new String[SYSTEM_PARTITIONS.size() + 2];
         for (int i = 0; i < SYSTEM_PARTITIONS.size(); i++) {
             final String partitionName = SYSTEM_PARTITIONS.get(i).getName();
             digestProperties[i] = "ro." + partitionName + ".build.fingerprint";
         }
         digestProperties[SYSTEM_PARTITIONS.size()] = "ro.build.fingerprint"; // build fingerprint
+        // The fingerprints can stay the same between releases, the build date cannot.
+        digestProperties[SYSTEM_PARTITIONS.size() + 1] = "ro.build.date.utc";
         return SystemProperties.digestOf(digestProperties);
     }
 
